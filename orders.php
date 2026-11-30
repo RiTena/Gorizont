@@ -1,23 +1,28 @@
 <?php
-require_once 'functions.php';
+require_once 'auth.php';
+requireLogin();
 
 $title = 'Заявки';
-$error = '';
-$success = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_status'])) {
-    $orderId = (int)$_POST['order_id'];
-    $newStatus = $_POST['new_status'];
-    try {
-        changeOrderStatus($conn, $orderId, $newStatus);
-        $success = "Заявка №{$orderId}: статус изменён на «{$newStatus}».";
-    } catch (RuntimeException $exception) {
-        $error = $exception->getMessage();
-    }
-}
-
+$role = currentUser()['role'];
 $allStatuses = ['Новая', 'Подтверждена', 'Оплачена', 'Завершена', 'Отменена'];
 $selectedStatus = in_array($_GET['status'] ?? '', $allStatuses) ? $_GET['status'] : '';
+$search = trim($_GET['q'] ?? '');
+$filters = array_filter(['status' => $selectedStatus, 'q' => $search], fn($value) => $value !== '');
+$back = 'orders.php' . ($filters ? '?' . http_build_query($filters) : '');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_status'])) {
+    checkCsrf();
+    $orderId = (int)$_POST['order_id'];
+    $newStatus = $_POST['new_status'] ?? '';
+    try {
+        $before = fetchOne($conn, 'SELECT status FROM orders WHERE id = ?', 'i', [$orderId]);
+        changeOrderStatus($conn, $orderId, $newStatus, $role);
+        setFlash('success', "Заявка №{$orderId}: статус изменён на «{$before['status']}».");
+    } catch (RuntimeException $exception) {
+        setFlash('error', $exception->getMessage());
+    }
+    redirect($back);
+}
 
 $sql = "
     SELECT o.id, o.created_at, o.status, o.total_sum,
@@ -27,20 +32,40 @@ $sql = "
     JOIN tours t ON o.tour_id = t.id
     LEFT JOIN contracts ct ON ct.order_id = o.id
 ";
+$conditions = [];
+$types = '';
+$params = [];
 if ($selectedStatus !== '') {
-    $orders = fetchAll($conn, $sql . ' WHERE o.status = ? ORDER BY o.id DESC', 's', [$selectedStatus]);
-} else {
-    $orders = fetchAll($conn, $sql . ' ORDER BY o.id DESC');
+    $conditions[] = 'o.status = ?';
+    $types .= 's';
+    $params[] = $selectedStatus;
 }
+if ($search !== '') {
+    $conditions[] = '(c.fio LIKE ? OR c.phone LIKE ? OR o.id = ?)';
+    $types .= 'ssi';
+    array_push($params, "%$search%", "%$search%", (int)$search);
+}
+$where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+$orders = fetchAll($conn, $sql . $where . ' ORDER BY o.id DESC', $types, $params);
 
 require 'header.php';
 ?>
-<h1 class="page-title">Заявки</h1>
+<div class="section-head">
+    <h1 class="page-title">Заявки</h1>
+    <form method="GET" class="search-form">
+        <?php if ($selectedStatus !== ''): ?><input type="hidden" name="status" value="<?= e($selectedStatus) ?>"><?php endif; ?>
+        <input type="text" name="q" placeholder="Клиент, телефон или №" value="<?= e($search) ?>" aria-label="Поиск по заявкам">
+        <button class="btn btn-primary btn-small">Найти</button>
+        <?php if ($search !== ''): ?>
+            <a href="<?= $selectedStatus !== '' ? 'orders.php?status=' . urlencode($selectedStatus) : 'orders.php' ?>" class="btn btn-secondary btn-small">Сбросить</a>
+        <?php endif; ?>
+    </form>
+</div>
 
 <div class="tabs">
-    <a href="orders.php" <?= $selectedStatus === '' ? 'class="active"' : '' ?>>Все</a>
+    <a href="orders.php<?= $search !== '' ? '?q=' . urlencode($search) : '' ?>" <?= $selectedStatus === '' ? 'class="active"' : '' ?>>Все</a>
     <?php foreach ($allStatuses as $status): ?>
-        <a href="?status=<?= urlencode($status) ?>" <?= $selectedStatus === $status ? 'class="active"' : '' ?>><?= $status ?></a>
+        <a href="?<?= http_build_query(array_filter(['status' => $status, 'q' => $search])) ?>" <?= $selectedStatus === $status ? 'class="active"' : '' ?>><?= $status ?></a>
     <?php endforeach; ?>
 </div>
 
@@ -60,11 +85,14 @@ require 'header.php';
         </thead>
         <tbody>
             <?php if (!$orders): ?>
-                <tr><td colspan="8" class="empty-message">Здесь пока пусто. Запишите клиента на тур, и заявка появится в списке.</td></tr>
+                <tr><td colspan="8" class="empty-message">Здесь пока пусто. Измените поиск или запишите клиента на тур.</td></tr>
             <?php endif; ?>
 
             <?php foreach ($orders as $order): ?>
-                <?php $nextStatuses = getAllowedTransitions($order['status']); ?>
+                <?php
+                $nextStatuses = getAllowedTransitions($order['status']);
+                $mine = array_filter($nextStatuses, fn($next) => roleCanSetStatus($role, $next));
+                ?>
                 <tr>
                     <td><?= (int)$order['id'] ?></td>
                     <td><?= e($order['fio']) ?><br><small><?= e($order['phone']) ?></small></td>
@@ -76,9 +104,13 @@ require 'header.php';
                     <td>
                         <?php if (!$nextStatuses): ?>
                             <small>Закрыта</small>
+                        <?php elseif (!$mine): ?>
+                            <small>Ждёт другого сотрудника</small>
                         <?php endif; ?>
-                        <?php foreach ($nextStatuses as $nextStatus): ?>
-                            <form method="POST" class="inline-form">
+                        <?php foreach ($mine as $nextStatus): ?>
+                            <form method="POST" class="inline-form"
+                                <?= $nextStatus === 'Отменена' ? 'onsubmit="return confirm(\'Отменить заявку №' . (int)$order['id'] . '?\');"' : '' ?>>
+                                <?= csrfField() ?>
                                 <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
                                 <input type="hidden" name="new_status" value="<?= e($nextStatus) ?>">
                                 <button name="change_status" class="btn btn-small <?= $nextStatus === 'Отменена' ? 'btn-danger' : 'btn-primary' ?>">

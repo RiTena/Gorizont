@@ -1,20 +1,26 @@
 <?php
-require_once 'functions.php';
+require_once 'auth.php';
+requireLogin();
 
 $title = 'Туры';
-$error = '';
-$success = '';
+$country = trim($_GET['country'] ?? '');
+$back = 'tours.php' . ($country !== '' ? '?country=' . urlencode($country) : '');
+$canBook = hasRole(['manager', 'admin']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['book_tour'])) {
-    try {
-        bookTour($conn, (int)$_POST['tour_id'], trim($_POST['fio']), trim($_POST['phone']));
-        $success = 'Заявка оформлена, место зарезервировано.';
-    } catch (RuntimeException $exception) {
-        $error = $exception->getMessage();
+    checkCsrf();
+    if (!$canBook) {
+        denyAccess();
     }
+    try {
+        bookTour($conn, (int)$_POST['tour_id'], (string)($_POST['fio'] ?? ''), (string)($_POST['phone'] ?? ''));
+        setFlash('success', 'Заявка оформлена, место зарезервировано.');
+    } catch (RuntimeException $exception) {
+        setFlash('error', $exception->getMessage());
+    }
+    redirect($back);
 }
 
-$country = trim($_GET['country'] ?? '');
 $tours = fetchAll($conn, 'SELECT * FROM tours WHERE country LIKE ? ORDER BY id', 's', ["%$country%"]);
 
 require 'header.php';
@@ -42,13 +48,14 @@ require 'header.php';
                     <?= $hasSeats ? 'мест: ' . (int)$tour['seats'] : 'мест нет' ?>
                 </span>
             </div>
-            <?php if ($hasSeats): ?>
+            <?php if ($hasSeats && $canBook): ?>
                 <details>
                     <summary class="btn btn-primary">Записать клиента</summary>
                     <form method="POST" class="booking-form">
+                        <?= csrfField() ?>
                         <input type="hidden" name="tour_id" value="<?= (int)$tour['id'] ?>">
-                        <input type="text" name="fio" placeholder="ФИО клиента" required>
-                        <input type="text" name="phone" placeholder="+7 (999) 000-00-00" required>
+                        <input type="text" name="fio" placeholder="ФИО клиента" maxlength="150" required>
+                        <input type="text" name="phone" placeholder="+7 (999) 000-00-00" maxlength="30" required>
                         <button type="submit" name="book_tour" class="btn btn-primary">Записать</button>
                     </form>
                 </details>
