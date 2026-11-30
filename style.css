@@ -570,3 +570,68 @@ td small,.note {
     color: var(--ink);
     font-weight: 800;
 }
+
+input[type=password],
+input[type=number],
+select {
+    width: 100%;
+    padding: 11px 16px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    font: inherit;
+    font-size: 15px;
+    background: #fff;
+    color: var(--ink);
+}
+
+input[type=password]:focus,
+input[type=number]:focus,
+select:focus {
+    border-color: var(--blue);
+    outline: 0;
+}
+
+.auth-card {
+    max-width: 380px;
+    margin: 56px auto;
+    padding: 28px;
+    background: var(--card);
+    border-radius: 22px;
+}
+
+.top-right,
+.user-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--mute);
+}
+
+.user-box form {
+    margin: 0;
+}
+
+.add-form {
+    display: grid;
+    grid-template-columns: 2fr 1.4fr 1.2fr 1fr auto;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.table-wrap td input {
+    padding: 7px 10px;
+    font-size: 14px;
+    min-width: 90px;
+}
+
+.row-actions {
+    display: flex;
+    gap: 6px;
+}
+
+@media (max-width: 760px) {
+    .add-form {
+        grid-template-columns: 1fr;
+    }
+}
