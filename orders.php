@@ -15,9 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_status'])) {
     $orderId = (int)$_POST['order_id'];
     $newStatus = $_POST['new_status'] ?? '';
     try {
-        $before = fetchOne($conn, 'SELECT status FROM orders WHERE id = ?', 'i', [$orderId]);
         changeOrderStatus($conn, $orderId, $newStatus, $role);
-        setFlash('success', "Заявка №{$orderId}: статус изменён на «{$before['status']}».");
+        setFlash('success', "Заявка №{$orderId}: статус изменён на «{$newStatus}».");
     } catch (RuntimeException $exception) {
         setFlash('error', $exception->getMessage());
     }
