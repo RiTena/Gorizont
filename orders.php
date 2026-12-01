@@ -40,9 +40,9 @@ if ($selectedStatus !== '') {
     $params[] = $selectedStatus;
 }
 if ($search !== '') {
-    $conditions[] = '(c.fio LIKE ? OR c.phone LIKE ? OR o.id = ?)';
-    $types .= 'ssi';
-    array_push($params, "%$search%", "%$search%", (int)$search);
+    $conditions[] = '(c.fio LIKE ? OR c.phone LIKE ? OR o.id = ? OR ' . phoneDigitsSql('c.phone') . ' LIKE ?)';
+    $types .= 'ssis';
+    array_push($params, "%$search%", "%$search%", (int)$search, digitsPattern($search));
 }
 $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
 $orders = fetchAll($conn, $sql . $where . ' ORDER BY o.id DESC', $types, $params);

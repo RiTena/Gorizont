@@ -10,10 +10,10 @@ $clients = fetchAll($conn, "
            COALESCE(SUM(CASE WHEN o.status IN ('Оплачена', 'Завершена') THEN o.total_sum END), 0) AS paid
     FROM clients c
     LEFT JOIN orders o ON o.client_id = c.id
-    WHERE c.fio LIKE ? OR c.phone LIKE ?
+    WHERE c.fio LIKE ? OR c.phone LIKE ? OR " . phoneDigitsSql('c.phone') . " LIKE ?
     GROUP BY c.id
     ORDER BY paid DESC, c.fio
-", 'ss', ["%$search%", "%$search%"]);
+", 'sss', ["%$search%", "%$search%", digitsPattern($search)]);
 
 require 'header.php';
 ?>

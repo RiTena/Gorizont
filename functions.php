@@ -106,6 +106,17 @@ function formatPhone($phone)
     return $digits;
 }
 
+function phoneDigitsSql($column)
+{
+    return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($column, ' ', ''), '(', ''), ')', ''), '-', ''), '+', '')";
+}
+
+function digitsPattern($text)
+{
+    $digits = preg_replace('/\D+/', '', $text);
+    return $digits === '' ? '#' : "%$digits%";
+}
+
 function findOrCreateClient($conn, $fio, $phone)
 {
     $client = fetchOne($conn, 'SELECT id FROM clients WHERE phone = ?', 's', [$phone]);
