@@ -67,6 +67,9 @@ function validateFio($fio)
     if (!preg_match('/^[\p{L}\s\-\.]+$/u', $fio)) {
         return 'ФИО может содержать только буквы, пробелы, дефис и точку.';
     }
+    if (!preg_match('/\p{L}{2}/u', $fio)) {
+        return 'ФИО должно содержать буквы.';
+    }
     return null;
 }
 
