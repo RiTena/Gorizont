@@ -85,7 +85,7 @@ function validatePhone($phone)
     if ($digits === '') {
         return 'Введите телефон клиента.';
     }
-    if (strlen($digits) < 5 || strlen($digits) > 15) {
+    if (strlen($digits) < 10 || strlen($digits) > 11) {
         return 'Телефон должен содержать от 10 до 11 цифр.';
     }
     return null;
