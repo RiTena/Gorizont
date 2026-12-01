@@ -7,7 +7,7 @@ $search = trim($_GET['q'] ?? '');
 
 $clients = fetchAll($conn, "
     SELECT c.fio, c.phone, COUNT(o.id) AS orders_count,
-           COALESCE(SUM(CASE WHEN o.status = 'Оплачена' THEN o.total_sum END), 0) AS paid
+           COALESCE(SUM(CASE WHEN o.status IN ('Оплачена', 'Завершена') THEN o.total_sum END), 0) AS paid
     FROM clients c
     LEFT JOIN orders o ON o.client_id = c.id
     WHERE c.fio LIKE ? OR c.phone LIKE ?
